@@ -32,7 +32,6 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
   }, [pathname]);
 
   return (
-    // Replaced hardcoded text/bg colors with theme tokens
     <div className="min-h-screen m-auto font-mono scroll-smooth pt-2 pb-2 flex flex-col bg-bg-light dark:bg-bg-dark text-brand-light dark:text-brand-dark transition-colors duration-200">
       <Header />
 
