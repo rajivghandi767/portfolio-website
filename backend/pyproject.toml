@@ -4,28 +4,28 @@ version = "0.1.0"
 description = "Backend API for Portfolio Website"
 requires-python = ">=3.14"
 dependencies = [
-    "django",
-    "django-ckeditor-5",
-    "django-cleanup",
-    "django-filter",
-    "django-prometheus",
-    "django-storages[google]",
-    "djangorestframework",
-    "pillow",
-    "redis",
-    "requests",
+    "django>=6.0.11",
+    "django-ckeditor-5>=0.2.20",
+    "django-cleanup>=9.0.0",
+    "django-filter>=26.2",
+    "django-prometheus>=2.5.0",
+    "django-storages[google]>=1.14.6",
+    "djangorestframework>=3.18.3",
+    "pillow>=13.0.0",
+    "redis>=8.2.0",
+    "requests>=2.34.2",
 ]
 
 [dependency-groups]
 prod = [
-    "gunicorn",
-    "psycopg",
+    "gunicorn>=27.0.1",
+    "psycopg>=3.3.9",
 ]
 dev = [
-    "django-cors-headers",
-    "django-stubs[compatible-mypy]",
-    "djangorestframework-stubs[compatible-mypy]",
-    "mypy",
-    "psycopg[binary]",
-    "types-requests",
+    "django-cors-headers>=4.9.0",
+    "django-stubs[compatible-mypy]>=6.1.2",
+    "djangorestframework-stubs[compatible-mypy]>=3.18.2",
+    "mypy>=2.4.1",
+    "psycopg[binary]>=3.3.9",
+    "types-requests>=2.33.0.20261030",
 ]
