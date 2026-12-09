@@ -118,7 +118,6 @@ const Header = () => {
             <Link
               to={item.path}
               onClick={(e) => handleNavigation(item, e)}
-              // Replaced .text-nav and .text-nav-active with inline vars
               className={`
                 ${
                   isMobile

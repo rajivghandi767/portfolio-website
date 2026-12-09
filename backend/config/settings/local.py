@@ -8,7 +8,9 @@ from config.utils import is_service_available
 # ============================================================================
 
 DEBUG = os.getenv("DJANGO_DEBUG", "True") == "True"
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "django-insecure-local-testing-key-svt")
+SECRET_KEY = os.getenv(
+    "DJANGO_SECRET_KEY", "django-insecure-local-testing-key-portfolio"
+)
 
 # Disable caching for local development
 CACHE_TTL = 0

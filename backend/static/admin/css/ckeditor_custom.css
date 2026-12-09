@@ -1,6 +1,4 @@
-/* ============================================
-   Fix 1: Dark Mode Text Color Issues
-   ============================================ */
+/* Dark Mode Text Readability */
 .ck-content * {
   color: black !important;
 }
@@ -11,9 +9,7 @@
   color: #333 !important;
 }
 
-/* ============================================
-   Fix 2: Make Editor Responsive (Full Width)
-   ============================================ */
+/* Full-Width Editor Layout */
 .django-ckeditor-widget {
   width: 100% !important;
 }
@@ -22,9 +18,7 @@
   width: 100% !important;
 }
 
-/* ============================================
-   Fix 3: Resizable Text Area with Black Bar Fix
-   ============================================ */
+/* Resizable Editor Area */
 .ck-editor__editable {
   min-height: 250px !important;
   max-height: 600px !important;

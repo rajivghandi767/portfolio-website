@@ -23,29 +23,16 @@ class Command(BaseCommand):
         Card.objects.all().delete()
 
         self.stdout.write(self.style.NOTICE("Seeding Info..."))
-        if not Info.objects.exists():
-            Info.objects.create(
-                site_header="Rajiv Wallace",
-                professional_title="Full Stack Engineer",
-                greeting="Hello! I'm Rajiv.",
-                bio="A software engineer passionate about building scalable and performant web applications using Django and React.",
-                github="https://github.com/rajivghandi767",
-                linkedin="https://linkedin.com/in/rajivwallace",
-                email="dev@rajivwallace.com",
-                substack="https://rajiv.substack.com",
-            )
-        else:
-            info = Info.objects.first()
-            if info is not None:
-                updated = False
-                if not info.email:
-                    info.email = "dev@rajivwallace.com"  # type: ignore[assignment]
-                    updated = True
-                if not info.substack:
-                    info.substack = "https://rajiv.substack.com"  # type: ignore[assignment]
-                    updated = True
-                if updated:
-                    info.save()
+        Info.objects.create(
+            site_header="Rajiv Wallace",
+            professional_title="Full Stack Engineer",
+            greeting="Hello! I'm Rajiv.",
+            bio="A software engineer passionate about building scalable and performant web applications using Django and React.",
+            github="https://github.com/rajivghandi767",
+            linkedin="https://linkedin.com/in/rajivwallace",
+            email="dev@rajivwallace.com",
+            substack="https://rajiv.substack.com",
+        )
 
         self.stdout.write(self.style.NOTICE("Seeding Project Tags and Projects..."))
         tag_names = ["Frontend", "Backend", "Full Stack", "Machine Learning"]
