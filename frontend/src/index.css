@@ -120,3 +120,15 @@
   margin-left: auto;
   margin-right: auto;
 }
+
+/* =========================================
+   5. NATIVE MODAL DIALOG SCROLL CONTAINMENT
+========================================= */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

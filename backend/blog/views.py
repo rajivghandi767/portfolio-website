@@ -4,14 +4,13 @@ import html
 import re
 from typing import Any
 
-from django.db.models import Q, QuerySet
-from django.http import HttpRequest, HttpResponse, Http404
+from django.db.models import QuerySet
+from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import cache_page
 from django.conf import settings
 from rest_framework import mixins, viewsets
-from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import IsAuthenticatedOrReadOnly, AllowAny
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.decorators import action
@@ -32,7 +31,7 @@ from .serializers import CategorySerializer, PostSerializer
 from info.models import Info
 
 
-class PostPreviewViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):  # type: ignore[type-arg]
+class PostPreviewViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
     """
     Serves individual blog posts and drafts for previewing by staff admins or via signed preview token.
     Listing is intentionally disabled and responses are not cached.
@@ -76,7 +75,7 @@ class PostPreviewViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):  #
 
 
 @method_decorator(cache_page(settings.CACHE_TTL), name="dispatch")
-class CategoryViewSet(viewsets.ReadOnlyModelViewSet):  # type: ignore[type-arg]
+class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Serves blog category definitions.
 
@@ -90,7 +89,7 @@ class CategoryViewSet(viewsets.ReadOnlyModelViewSet):  # type: ignore[type-arg]
 
 
 @method_decorator(cache_page(settings.CACHE_TTL), name="dispatch")
-class PostViewSet(viewsets.ReadOnlyModelViewSet):  # type: ignore[type-arg]
+class PostViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Serves blog posts and their metadata.
 
@@ -133,21 +132,10 @@ class PostViewSet(viewsets.ReadOnlyModelViewSet):  # type: ignore[type-arg]
 
 
 def seo_blog_post(request: HttpRequest, slug: str) -> HttpResponse:
-    try:
-        try:
-            lookup_int = int(slug)
-            post = Post.objects.prefetch_related("categories").get(
-                Q(pk=lookup_int) | Q(slug=slug), status=Post.StatusChoices.PUBLISHED
-            )
-        except ValueError:
-            post = Post.objects.prefetch_related("categories").get(
-                slug=slug, status=Post.StatusChoices.PUBLISHED
-            )
-
-        if post.publish_date and post.publish_date > timezone.now():
-            raise Http404()
-    except Post.DoesNotExist:
-        raise Http404()
+    published_posts = Post.objects.filter(
+        status=Post.StatusChoices.PUBLISHED, publish_date__lte=timezone.now()
+    ).prefetch_related("categories")
+    post = get_object_by_pk_or_slug(published_posts, slug)
 
     # Image URL: GCS returns an absolute URL; build_absolute_uri is a no-op for absolute URLs
     image_url = ""

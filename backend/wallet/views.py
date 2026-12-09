@@ -16,7 +16,7 @@ from .serializers import CardSerializer
 
 
 @method_decorator(cache_page(settings.CACHE_TTL), name="dispatch")
-class CardViewSet(viewsets.ReadOnlyModelViewSet):  # type: ignore[type-arg]
+class CardViewSet(viewsets.ReadOnlyModelViewSet):
     """Read-only API endpoint for the cached credit card catalog."""
 
     queryset = Card.objects.all()

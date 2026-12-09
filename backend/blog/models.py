@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from django.db import models
 from django.utils import timezone
 from django.utils.text import slugify
@@ -21,15 +23,13 @@ class Post(models.Model):
         DRAFT = "draft", "Draft"
         PUBLISHED = "published", "Published"
 
-    STATUS_CHOICES = (
-        ("draft", "Draft"),
-        ("published", "Published"),
-    )
     title = models.CharField(max_length=255)
     slug = models.SlugField(max_length=255, unique=True, blank=True, null=True)
     body = CKEditor5Field("Text", config_name="default")
     status = models.CharField(
-        max_length=10, choices=STATUS_CHOICES, default=StatusChoices.DRAFT
+        max_length=10,
+        choices=StatusChoices.choices,
+        default=StatusChoices.DRAFT,
     )
     publish_date = models.DateTimeField(default=timezone.now)
     created_on = models.DateTimeField(auto_now_add=True)
@@ -43,7 +43,9 @@ class Post(models.Model):
         width_field="image_width",
         height_field="image_height",
     )
-    categories: models.ManyToManyField = models.ManyToManyField("Category", related_name="posts")
+    categories: models.ManyToManyField[Category, Any] = models.ManyToManyField(
+        "Category", related_name="posts"
+    )
     order = models.PositiveIntegerField(
         default=0,
         help_text="Manually set order for blog posts. Default is newest first.",

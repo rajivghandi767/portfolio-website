@@ -20,7 +20,7 @@ from .serializers import ProjectSerializer
 
 
 @method_decorator(cache_page(settings.CACHE_TTL), name="dispatch")
-class ProjectViewSet(viewsets.ReadOnlyModelViewSet):  # type: ignore[type-arg]
+class ProjectViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ProjectSerializer
     permission_classes = [IsAuthenticatedOrReadOnly]
 

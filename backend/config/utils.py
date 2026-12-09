@@ -5,7 +5,9 @@ from contextlib import closing
 from typing import Any, TypeVar
 
 from django.db.models import Model, Q, QuerySet
+from django.http import HttpRequest
 from rest_framework.generics import get_object_or_404
+from rest_framework.request import Request
 
 _M = TypeVar("_M", bound=Model)
 
@@ -37,6 +39,18 @@ def get_object_by_pk_or_slug(queryset: QuerySet[_M], lookup: Any) -> _M:
     except (ValueError, TypeError):
         return get_object_or_404(queryset, slug=lookup)
 
+
+
+def resolve_file_url(
+    file_field: Any, request: HttpRequest | Request | None
+) -> str | None:
+    """Resolve an uploaded file field to an absolute URL when a request is present."""
+    if not file_field or not hasattr(file_field, "url"):
+        return None
+    url = str(file_field.url)
+    if request is not None:
+        return request.build_absolute_uri(url)
+    return url
 
 
 def ensure_image_dimensions(
