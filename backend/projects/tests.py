@@ -35,3 +35,28 @@ class ProjectAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["title"], "Test Project")
         self.assertEqual(response.data["description"], "Test Description")
+
+    def test_limit_query_param_works_with_list_search_and_detail(self) -> None:
+        Project.objects.create(
+            title="Second Project",
+            description="Another description",
+            repo="https://github.com/test/project-2",
+            deployed_url="https://testproject2.com",
+            order=2,
+        )
+
+        list_resp: Response = self.client.get(f"{self.list_url}?limit=1")
+        self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(list_resp.data), 1)
+
+        ordered_resp: Response = self.client.get(
+            f"{self.list_url}?ordering=-order&limit=1"
+        )
+        self.assertEqual(ordered_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(ordered_resp.data), 1)
+        self.assertEqual(ordered_resp.data[0]["title"], "Second Project")
+
+        detail_url = reverse("projects-detail", kwargs={"pk": self.project.pk})
+        detail_resp: Response = self.client.get(f"{detail_url}?limit=1")
+        self.assertEqual(detail_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(detail_resp.data["title"], "Test Project")

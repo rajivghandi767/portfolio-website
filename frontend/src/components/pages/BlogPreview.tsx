@@ -7,6 +7,7 @@ import useApi from "../../hooks/useApi";
 import imageUtils from "../../utils/imageUtils";
 import DataLoader from "../common/DataLoader";
 import { Modal } from "../common/Modal";
+import { SafeHtml } from "../common/SafeHtml";
 
 const BlogPreview = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -24,28 +25,6 @@ const BlogPreview = () => {
   }, [slug]);
 
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
-
-  // Ensure all links in the dynamically injected HTML open in a new tab
-  // and attach lightbox functionality to images
-  useEffect(() => {
-    if (post) {
-      // Use setTimeout to ensure the DOM has fully rendered the dangerouslySetInnerHTML content
-      const timer = setTimeout(() => {
-        const proseContainer = document.querySelector('.prose');
-        if (proseContainer) {
-          const links = proseContainer.querySelectorAll('a');
-          links.forEach((link) => {
-            // Only modify external links (optional, but good practice)
-            if (link.hostname !== window.location.hostname) {
-              link.setAttribute('target', '_blank');
-              link.setAttribute('rel', 'noopener noreferrer');
-            }
-          });
-        }
-      }, 0);
-      return () => clearTimeout(timer);
-    }
-  }, [post]);
 
   const postArray = post ? [post] : [];
 
@@ -118,13 +97,13 @@ const BlogPreview = () => {
                 </div>
               )}
 
-              <div
+              <SafeHtml
                 className="prose max-w-none dark:prose-invert prose-a:break-words prose-img:cursor-pointer"
-                dangerouslySetInnerHTML={{ __html: singlePost.body }}
+                html={singlePost.body}
+                openExternalLinksInNewTab
                 onClick={(e) => {
-                  const target = e.target as HTMLElement;
-                  if (target.tagName === 'IMG') {
-                    setLightboxImage((target as HTMLImageElement).src);
+                  if (e.target instanceof HTMLImageElement) {
+                    setLightboxImage(e.target.src);
                   }
                 }}
               />

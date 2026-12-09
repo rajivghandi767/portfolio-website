@@ -35,7 +35,6 @@ services:
     env_file: .env
     volumes:
       - portfolio_static:/home/backend/django/staticfiles
-      - portfolio_logs:/home/backend/django/logs
     user: "backend:backend_group"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health/"]
@@ -57,7 +56,6 @@ services:
         condition: service_healthy
     volumes:
       - portfolio_static:/usr/share/nginx/html/static:ro
-      - portfolio_logs:/var/log/nginx
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost/nginx-status/"]
       interval: 30s
@@ -67,8 +65,6 @@ services:
 volumes:
   portfolio_static:
     name: portfolio_static
-  portfolio_logs:
-    name: portfolio_logs
 
 networks:
   core:

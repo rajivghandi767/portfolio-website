@@ -2,12 +2,22 @@
 from .base import *
 import os
 
+from django.core.exceptions import ImproperlyConfigured
+
 # ============================================================================
 # PRODUCTION SECURITY SETTINGS
 # ============================================================================
 DEBUG = False
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
-ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "").split(",")
+if not SECRET_KEY:
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY environment variable must be set in production."
+    )
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.getenv("ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
 
 # ============================================================================
 # CSRF SETTINGS FOR PRODUCTION
@@ -99,8 +109,6 @@ if os.getenv("GCS_CREDENTIALS"):
             f"Could not parse GCS_CREDENTIALS from environment. Error: {e}"
         )
 else:
-    from django.core.exceptions import ImproperlyConfigured
-
     raise ImproperlyConfigured(
         "GCS_CREDENTIALS environment variable must be set in production."
     )
@@ -218,7 +226,6 @@ REST_FRAMEWORK.update(
 # OPTIONAL SETTINGS
 # ============================================================================
 DISCORD_WEBHOOK_URL = os.getenv("DISCORD_WEBHOOK_URL")
-ADMIN_URL = os.getenv("ADMIN_URL")
 HEALTH_CHECK_ENABLED = True
 
 # ============================================================================

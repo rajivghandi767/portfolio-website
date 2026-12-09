@@ -45,3 +45,17 @@ class WalletModelAndAPITests(APITestCase):
         url = reverse("cards-list")
         response = self.client.get(url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_card_limit_works_on_list_and_detail(self) -> None:
+        card1 = Card.objects.create(card_name="Card One", description="One")
+        Card.objects.create(card_name="Card Two", description="Two")
+
+        list_resp = self.client.get(f"{reverse('cards-list')}?limit=1")
+        self.assertEqual(list_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(list_resp.data), 1)
+
+        detail_resp = self.client.get(
+            f"{reverse('cards-detail', kwargs={'pk': card1.pk})}?limit=1"
+        )
+        self.assertEqual(detail_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(detail_resp.data["card_name"], "Card One")

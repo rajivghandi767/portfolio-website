@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { BlogPost } from "../../types";
 import { Calendar } from "./Icons";
+import { SafeHtml } from "./SafeHtml";
 import imageUtils from "../../utils/imageUtils";
 
 interface BlogPostCardProps {
@@ -58,9 +59,9 @@ export const BlogPostCard = ({ post, isEager = false }: BlogPostCardProps) => {
           </div>
         )}
 
-        <div
+        <SafeHtml
           className="text-gray-600 dark:text-gray-400 line-clamp-4 prose prose-sm dark:prose-invert max-w-none"
-          dangerouslySetInnerHTML={{ __html: post.body }}
+          html={post.body}
         />
       </div>
     </div>

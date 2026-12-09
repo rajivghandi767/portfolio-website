@@ -2,12 +2,16 @@ from __future__ import annotations
 
 import io
 from PIL import Image
+from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.signing import TimestampSigner
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from .models import Post
+
+User = get_user_model()
 
 
 def get_test_image(width: int = 250, height: int = 180, name: str = "blog_test.jpg") -> SimpleUploadedFile:
@@ -42,8 +46,67 @@ class BlogModelAndAPITests(APITestCase):
         Post.objects.create(
             title="Published Post",
             body="Some text.",
-            status="published",
+            status=Post.StatusChoices.PUBLISHED,
         )
         url = reverse("post-list")
         response = self.client.get(url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+
+    def test_post_preview_list_is_disabled(self) -> None:
+        Post.objects.create(
+            title="Secret Draft",
+            body="Unpublished content",
+            status=Post.StatusChoices.DRAFT,
+        )
+        response = self.client.get("/api/post-preview/")
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_post_preview_blocks_unauthenticated_and_non_staff_users(self) -> None:
+        draft = Post.objects.create(
+            title="Secret Draft",
+            body="Unpublished content",
+            status=Post.StatusChoices.DRAFT,
+        )
+        url = reverse("post-preview-detail", kwargs={"pk": draft.slug})
+
+        anon_resp = self.client.get(url)
+        self.assertEqual(anon_resp.status_code, status.HTTP_403_FORBIDDEN)
+
+        regular_user = User.objects.create_user(
+            username="reader", password="password123", is_staff=False
+        )
+        self.client.force_authenticate(user=regular_user)
+        user_resp = self.client.get(url)
+        self.assertEqual(user_resp.status_code, status.HTTP_403_FORBIDDEN)
+
+        staff_user = User.objects.create_user(
+            username="editor", password="password123", is_staff=True
+        )
+        self.client.force_authenticate(user=staff_user)
+        staff_resp = self.client.get(url)
+        self.assertEqual(staff_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(staff_resp.data["title"], "Secret Draft")
+
+    def test_post_preview_token_is_scoped_to_specific_post(self) -> None:
+        draft_a = Post.objects.create(
+            title="Draft Alpha",
+            body="Alpha body",
+            status=Post.StatusChoices.DRAFT,
+        )
+        draft_b = Post.objects.create(
+            title="Draft Beta",
+            body="Beta body",
+            status=Post.StatusChoices.DRAFT,
+        )
+        token_a = TimestampSigner().sign(draft_a.slug or str(draft_a.pk))
+
+        ok_resp = self.client.get(
+            f"{reverse('post-preview-detail', kwargs={'pk': draft_a.slug})}?token={token_a}"
+        )
+        self.assertEqual(ok_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(ok_resp.data["title"], "Draft Alpha")
+
+        replay_resp = self.client.get(
+            f"{reverse('post-preview-detail', kwargs={'pk': draft_b.slug})}?token={token_a}"
+        )
+        self.assertEqual(replay_resp.status_code, status.HTTP_403_FORBIDDEN)

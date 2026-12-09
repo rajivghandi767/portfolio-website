@@ -3,6 +3,9 @@ from __future__ import annotations
 # Blog preview token expiration (2 hours in seconds)
 PREVIEW_TOKEN_MAX_AGE = 7200
 
+# API pagination/limit guardrails
+MAX_QUERY_LIMIT = 100
+
 # SEO & Open Graph metadata constants
 SEO_DESCRIPTION_MAX_LENGTH = 160
 OG_IMAGE_WIDTH = 1200

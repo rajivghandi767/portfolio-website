@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Card as CardType } from "../../types";
 import { ExternalLink, ChevronRight, X } from "../common/Icons";
+import { SafeHtml } from "../common/SafeHtml";
 import apiService from "../../services/api";
 import useApi from "../../hooks/useApi";
 import imageUtils from "../../utils/imageUtils";
@@ -131,9 +132,9 @@ const CreditCard = ({
           {card.annual_fee ? `Annual Fee: ${card.annual_fee}` : "No Annual Fee"}
         </p>
 
-        <div
+        <SafeHtml
           className="my-4 prose prose-sm dark:prose-invert text-left"
-          dangerouslySetInnerHTML={{ __html: card.description || "" }}
+          html={card.description || ""}
         />
 
         <div className="mt-auto pt-4 border-t border-gray-200 dark:border-neutral-800">
@@ -219,13 +220,12 @@ const CardDetailModal = ({
             </div>
             <div>
               <h4 className="text-xs font-semibold mb-2 text-gray-500 dark:text-gray-400 uppercase tracking-wider">Card Benefits</h4>
-              <div
+              <SafeHtml
                 className="prose prose-sm dark:prose-invert max-w-none"
-                dangerouslySetInnerHTML={{
-                  __html:
-                    card.description ||
-                    "<p class='italic'>No details available</p>",
-                }}
+                html={
+                  card.description ||
+                  "<p class='italic'>No details available</p>"
+                }
               />
             </div>
           </div>
