@@ -97,6 +97,9 @@ const Modal = ({
   }, [isOpen]);
 
   useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
     const dialog = dialogRef.current;
     if (!dialog) {
       return;
@@ -137,7 +140,7 @@ const Modal = ({
       dialog.removeEventListener("pointerdown", handlePointerDown);
       dialog.removeEventListener("pointerup", handlePointerUp);
     };
-  }, []);
+  }, [isOpen]);
 
   if (!isOpen) {
     return null;
