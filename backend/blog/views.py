@@ -10,7 +10,7 @@ from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import cache_page
 from django.conf import settings
-from rest_framework import viewsets
+from rest_framework import mixins, viewsets
 from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import IsAuthenticatedOrReadOnly, AllowAny
 from rest_framework.exceptions import PermissionDenied
@@ -32,10 +32,10 @@ from .serializers import CategorySerializer, PostSerializer
 from info.models import Info
 
 
-class PostPreviewViewSet(viewsets.ReadOnlyModelViewSet):  # type: ignore[type-arg]
+class PostPreviewViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):  # type: ignore[type-arg]
     """
-    Serves blog posts and drafts for previewing by authenticated users (admins).
-    Not cached.
+    Serves individual blog posts and drafts for previewing by staff admins or via signed preview token.
+    Listing is intentionally disabled and responses are not cached.
     """
 
     queryset = Post.objects.prefetch_related("categories").all()
@@ -47,23 +47,30 @@ class PostPreviewViewSet(viewsets.ReadOnlyModelViewSet):  # type: ignore[type-ar
         lookup_url_kwarg: str = self.lookup_url_kwarg or self.lookup_field
         lookup: Any = self.kwargs.get(lookup_url_kwarg)
 
-        # Validate secure preview token
-        token: Any = self.request.query_params.get("token")
+        token = self.request.query_params.get("token")
+        unsigned_identifier: str | None = None
         if not token:
-            # Fallback for admin browser if no token
-            if not self.request.user.is_authenticated:
+            if not (self.request.user.is_authenticated and self.request.user.is_staff):
                 raise PermissionDenied(
-                    "Authentication or secure preview token required."
+                    "Staff authentication or secure preview token required."
                 )
         else:
             try:
                 signer = TimestampSigner()
-                # Tokens expire in 2 hours
-                signer.unsign(token, max_age=PREVIEW_TOKEN_MAX_AGE)
+                unsigned_identifier = signer.unsign(
+                    str(token), max_age=PREVIEW_TOKEN_MAX_AGE
+                )
             except (BadSignature, SignatureExpired):
                 raise PermissionDenied("Invalid or expired preview token.")
 
         obj = get_object_by_pk_or_slug(queryset, lookup)
+        if unsigned_identifier is not None:
+            valid_identifiers = {str(obj.pk)}
+            if obj.slug:
+                valid_identifiers.add(obj.slug)
+            if unsigned_identifier not in valid_identifiers:
+                raise PermissionDenied("Invalid or expired preview token.")
+
         self.check_object_permissions(self.request, obj)
         return obj
 

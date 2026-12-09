@@ -1,22 +1,24 @@
 from __future__ import annotations
 
+from http import HTTPStatus
+import logging
+import os
+import time
 from typing import Any
 
-from django.http import HttpRequest, JsonResponse
-from django.views.decorators.http import require_http_methods
-from django.views.decorators.csrf import csrf_exempt
-from django.db import connection
 from django.conf import settings
-import time
-import os
+from django.db import connection
+from django.http import HttpRequest, JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_http_methods
+
+logger = logging.getLogger(__name__)
 
 
 @csrf_exempt
 @require_http_methods(["GET"])
 def health_detailed(request: HttpRequest) -> JsonResponse:
-    """
-    Comprehensive health check for production monitoring
-    """
+    """Comprehensive health check for internal monitoring."""
     health_data: dict[str, Any] = {
         "status": "healthy",
         "timestamp": time.time(),
@@ -24,19 +26,21 @@ def health_detailed(request: HttpRequest) -> JsonResponse:
         "checks": {},
     }
 
-    overall_status = 200
+    overall_status = HTTPStatus.OK
 
-    # Database check
     try:
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1")
             cursor.fetchone()
         health_data["checks"]["database"] = {"status": "healthy"}
-    except Exception as e:
-        health_data["checks"]["database"] = {"status": "unhealthy", "error": str(e)}
-        overall_status = 503
+    except Exception:
+        logger.exception("Detailed health check database probe failed")
+        health_data["checks"]["database"] = {
+            "status": "unhealthy",
+            "error": "database check failed",
+        }
+        overall_status = HTTPStatus.SERVICE_UNAVAILABLE
 
-    # Static files check
     try:
         static_root: str | None = getattr(settings, "STATIC_ROOT", None)
         if static_root and os.path.exists(static_root):
@@ -46,11 +50,14 @@ def health_detailed(request: HttpRequest) -> JsonResponse:
                 "status": "warning",
                 "message": "static files not found",
             }
-    except Exception as e:
-        health_data["checks"]["static_files"] = {"status": "unhealthy", "error": str(e)}
+    except Exception:
+        logger.exception("Detailed health check static files probe failed")
+        health_data["checks"]["static_files"] = {
+            "status": "unhealthy",
+            "error": "static files check failed",
+        }
 
-    # Set overall status
-    if overall_status != 200:
+    if overall_status != HTTPStatus.OK:
         health_data["status"] = "unhealthy"
 
     return JsonResponse(health_data, status=overall_status)
@@ -59,7 +66,5 @@ def health_detailed(request: HttpRequest) -> JsonResponse:
 @csrf_exempt
 @require_http_methods(["GET"])
 def health_simple(request: HttpRequest) -> JsonResponse:
-    """
-    Simple health check for load balancers
-    """
-    return JsonResponse({"status": "ok"}, status=200)
+    """Simple health check for load balancers."""
+    return JsonResponse({"status": "ok"}, status=HTTPStatus.OK)

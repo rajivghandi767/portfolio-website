@@ -10,7 +10,10 @@ from django.http import HttpResponseRedirect, Http404, HttpRequest
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
+from rest_framework.request import Request
+from rest_framework.response import Response
 
+from config.constants import MAX_QUERY_LIMIT
 from config.utils import get_object_by_pk_or_slug
 from .models import Project
 from .serializers import ProjectSerializer
@@ -22,11 +25,6 @@ class ProjectViewSet(viewsets.ReadOnlyModelViewSet):  # type: ignore[type-arg]
     permission_classes = [IsAuthenticatedOrReadOnly]
 
     def get_queryset(self) -> QuerySet[Project]:
-        """
-        Ordering is applied here (before any slicing) because DRF's filter backends run
-        after get_queryset() returns. Slicing a queryset before ordering raises a Django
-        TypeError, so we must call .order_by() first, then apply the limit slice last.
-        """
         queryset: QuerySet[Project] = Project.objects.prefetch_related("tags").order_by(
             "order"
         )
@@ -43,14 +41,26 @@ class ProjectViewSet(viewsets.ReadOnlyModelViewSet):  # type: ignore[type-arg]
                 "switcher_order", "order"
             )
 
-        limit: Optional[str] = self.request.query_params.get("limit")
-        if limit:
+        return queryset
+
+    def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        queryset = self.filter_queryset(self.get_queryset())
+        limit_raw = request.query_params.get("limit")
+        if limit_raw:
             try:
-                return queryset[:int(limit)]
+                limit = int(limit_raw)
+                if limit > 0:
+                    queryset = queryset[: min(limit, MAX_QUERY_LIMIT)]
             except ValueError:
                 pass
 
-        return queryset
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
 
     def get_object(self) -> Project:
         queryset: QuerySet[Project] = self.get_queryset()

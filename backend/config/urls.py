@@ -39,7 +39,6 @@ def api_root(request: HttpRequest) -> JsonResponse:
             "version": "1.0",
             "api_url": f"{base_url}api/",
             "endpoints": {
-                "admin": f"{base_url}admin/",
                 "api": f"{base_url}api/",
             },
         }
