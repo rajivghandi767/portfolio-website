@@ -17,11 +17,11 @@ resource "google_storage_bucket" "media" {
 
   uniform_bucket_level_access = true
 
-  # CORS configuration is essential for web applications interacting directly with GCS
+  # Read-only CORS for public portfolio media; uploads occur server-side via django-storages
   cors {
-    origin          = ["*"] # Consider restricting to rajivwallace.com in the future
-    method          = ["GET", "HEAD", "PUT", "POST", "DELETE", "OPTIONS"]
-    response_header = ["*"]
+    origin          = ["https://rajivwallace.com", "https://portfolio-api.rajivwallace.com"]
+    method          = ["GET", "HEAD", "OPTIONS"]
+    response_header = ["Content-Type", "Cache-Control"]
     max_age_seconds = 3600
   }
 }

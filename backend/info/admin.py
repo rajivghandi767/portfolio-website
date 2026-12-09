@@ -5,16 +5,20 @@ from typing import Any
 
 from django.contrib import admin
 from django.contrib import messages
+from django.db import transaction
+from django.db.models import QuerySet
 from django.http import HttpRequest
 from django.utils.html import format_html
+from django.utils.safestring import SafeString
 
+from config.constants import BIO_PREVIEW_MAX_LENGTH
 from .models import Info, Resume
 
 logger = logging.getLogger(__name__)
 
 
 @admin.register(Info)
-class InfoAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
+class InfoAdmin(admin.ModelAdmin):
     list_display = (
         "id",
         "site_header",
@@ -30,7 +34,8 @@ class InfoAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
     search_fields = ("greeting", "bio")
     readonly_fields = ("profile_photo_preview",)
 
-    def profile_photo_preview(self, obj: Info) -> Any:
+    @admin.display(description="Photo")
+    def profile_photo_preview(self, obj: Info) -> SafeString | str:
         if obj.profile_photo:
             return format_html(
                 '<img src="{}" width="50" height="50" style="border-radius: 50%; object-fit: cover;" title="{}"/>',
@@ -39,26 +44,23 @@ class InfoAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
             )
         return "No photo"
 
-    profile_photo_preview.short_description = "Photo"  # type: ignore[attr-defined]
-
+    @admin.display(boolean=True, description="GitHub")
     def has_github(self, obj: Info) -> bool:
         return bool(obj.github)
 
-    has_github.boolean = True  # type: ignore[attr-defined]
-
+    @admin.display(boolean=True, description="LinkedIn")
     def has_linkedin(self, obj: Info) -> bool:
         return bool(obj.linkedin)
 
-    has_linkedin.boolean = True  # type: ignore[attr-defined]
-
+    @admin.display(description="Bio")
     def bio_preview(self, obj: Info) -> str:
-        return f"{obj.bio[:100]}..." if len(obj.bio) > 100 else obj.bio
-
-    bio_preview.short_description = "Bio"  # type: ignore[attr-defined]
+        if len(obj.bio) > BIO_PREVIEW_MAX_LENGTH:
+            return f"{obj.bio[:BIO_PREVIEW_MAX_LENGTH]}..."
+        return obj.bio
 
 
 @admin.register(Resume)
-class ResumeAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
+class ResumeAdmin(admin.ModelAdmin):
     list_display = (
         "id",
         "filename_display",
@@ -91,14 +93,14 @@ class ResumeAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
         ),
     )
 
-    def filename_display(self, obj: Resume) -> Any:
-        if obj.file:
+    @admin.display(description="Filename")
+    def filename_display(self, obj: Resume) -> SafeString | str:
+        if obj.file and obj.file.name:
             return obj.file.name
         return format_html('<span style="color: #999;">No file attached</span>')
 
-    filename_display.short_description = "Filename"  # type: ignore[attr-defined]
-
-    def file_info_display(self, obj: Resume) -> Any:
+    @admin.display(description="File Details")
+    def file_info_display(self, obj: Resume) -> SafeString | str:
         if obj.file:
             try:
                 return format_html(
@@ -116,53 +118,47 @@ class ResumeAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
                 return format_html('<span style="color: red;">Error: {}</span>', str(e))
         return "No file uploaded"
 
-    file_info_display.short_description = "File Details"  # type: ignore[attr-defined]
-
-    def status_indicator(self, obj: Resume) -> Any:
+    @admin.display(description="Status")
+    def status_indicator(self, obj: Resume) -> SafeString:
         color = "green" if obj.is_active else "#999"
         text = "ACTIVE" if obj.is_active else "Inactive"
         return format_html(
             '<span style="color: {}; font-weight: bold;">● {}</span>', color, text
         )
 
-    status_indicator.short_description = "Status"  # type: ignore[attr-defined]
-
     def save_model(
         self, request: HttpRequest, obj: Resume, form: Any, change: bool
     ) -> None:
         try:
-            if obj.is_active:
-                Resume.objects.exclude(pk=obj.pk).update(is_active=False)
-                logger.info(f"Deactivated other resumes, activating resume {obj.pk}")
             super().save_model(request, obj, form, change)
             self.message_user(request, "Resume saved successfully.", messages.SUCCESS)
         except Exception as e:
-            logger.error(f"Error saving Resume object: {str(e)}", exc_info=True)
-            self.message_user(request, f"Error saving resume: {str(e)}", messages.ERROR)
+            logger.error("Error saving Resume object: %s", e, exc_info=True)
+            self.message_user(request, f"Error saving resume: {e}", messages.ERROR)
             raise
 
-    def make_active(self, request: HttpRequest, queryset: Any) -> None:
+    @admin.action(description="Activate selected resume")
+    def make_active(self, request: HttpRequest, queryset: QuerySet[Resume]) -> None:
         if queryset.count() != 1:
             self.message_user(
                 request, "Please select exactly one resume to activate.", messages.ERROR
             )
             return
 
-        resume: Resume = queryset.first()
-        Resume.objects.exclude(pk=resume.pk).update(is_active=False)
-        resume.is_active = True  # type: ignore[assignment]
-        resume.save()
+        resume = queryset.first()
+        if resume is None:
+            return
+        with transaction.atomic():
+            resume.is_active = True
+            resume.save()
         self.message_user(
             request, f"Resume '{resume.file.name}' is now active.", messages.SUCCESS
         )
-        logger.info(f"Resume activated via admin action: {resume.file.name}")
+        logger.info("Resume activated via admin action: %s", resume.file.name)
 
-    make_active.short_description = "Activate selected resume"  # type: ignore[attr-defined]
-
-    def make_inactive(self, request: HttpRequest, queryset: Any) -> None:
+    @admin.action(description="Deactivate selected resumes")
+    def make_inactive(self, request: HttpRequest, queryset: QuerySet[Resume]) -> None:
         updated: int = queryset.update(is_active=False)
         self.message_user(
             request, f"{updated} resume(s) deactivated.", messages.SUCCESS
         )
-
-    make_inactive.short_description = "Deactivate selected resumes"  # type: ignore[attr-defined]

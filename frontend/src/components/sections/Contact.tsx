@@ -1,4 +1,8 @@
 import { useState, useEffect, useCallback } from "react";
+import {
+  MAX_CONTACT_MESSAGE_LENGTH,
+  NOTIFICATION_DURATION_MS,
+} from "../../constants";
 import { Send, AlertCircle, CheckCircle } from "../common/Icons";
 import { ContactForm, NotificationType } from "../../types";
 import apiService from "../../services/api";
@@ -16,7 +20,7 @@ const Contact = () => {
     if (notification) {
       const timer = setTimeout(() => {
         setNotification(null);
-      }, 5000);
+      }, NOTIFICATION_DURATION_MS);
       return () => clearTimeout(timer);
     }
   }, [notification]);
@@ -111,14 +115,16 @@ const Contact = () => {
       )}
 
       <div className="bg-bg-light dark:bg-bg-dark text-brand-light dark:text-brand-dark border-2 border-gray-200 dark:border-neutral-800 rounded-lg shadow-sm max-w-md mx-auto">
-        <form onSubmit={(e) => { void handleSubmit(e); }} className="p-6 space-y-4" noValidate>
+        <form onSubmit={(e) => { void handleSubmit(e); }} className="p-6 space-y-4">
           <div className="space-y-2">
             <label htmlFor="name" className="block text-sm font-medium">
               Name
             </label>
             <input
               id="name"
+              name="name"
               type="text"
+              autoComplete="name"
               required
               value={formData.name}
               onChange={handleChange}
@@ -134,7 +140,12 @@ const Contact = () => {
             </label>
             <input
               id="email"
+              name="email"
               type="email"
+              autoComplete="email"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               required
               value={formData.email}
               onChange={handleChange}
@@ -150,7 +161,9 @@ const Contact = () => {
             </label>
             <textarea
               id="message"
+              name="message"
               required
+              maxLength={MAX_CONTACT_MESSAGE_LENGTH}
               value={formData.message}
               onChange={handleChange}
               disabled={isSubmitting}

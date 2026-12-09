@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { SEARCH_DEBOUNCE_MS } from "../../constants";
 import { BlogPost } from "../../types";
 import { Search } from "../common/Icons";
 import { BlogPostCard } from "../common/BlogPostCard";
@@ -10,30 +11,40 @@ import { BlogPostSkeleton } from "../common/Skeleton";
 
 const BlogPage = () => {
   const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTag = searchParams.get("tag") || "";
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearchTerm(searchTerm.trim());
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
   const params: Record<string, string> = {};
-  if (searchTerm) params.search = searchTerm;
+  if (debouncedSearchTerm) params.search = debouncedSearchTerm;
   if (activeTag) params.categories__name = activeTag;
 
   const {
     data: posts,
     isLoading,
     error,
-  } = useApi<BlogPost[]>(() => apiService.blog.getAll(params), [searchTerm, activeTag]);
+  } = useApi<BlogPost[]>(
+    () => apiService.blog.getAll(params),
+    [debouncedSearchTerm, activeTag],
+  );
 
-  const {
-    data: tags = [],
-  } = useApi<string[]>(() => apiService.blog.getTags());
+  const { data: tags = [] } = useApi<string[]>(() => apiService.blog.getTags());
 
   const toggleTag = (tag: string) => {
+    const nextParams = new URLSearchParams(searchParams);
     if (activeTag === tag) {
-      searchParams.delete("tag");
+      nextParams.delete("tag");
     } else {
-      searchParams.set("tag", tag);
+      nextParams.set("tag", tag);
     }
-    setSearchParams(searchParams);
+    setSearchParams(nextParams);
   };
 
   return (
@@ -43,27 +54,32 @@ const BlogPage = () => {
       </h1>
 
       <div className="mb-8">
-        <div className="relative max-w-md mx-auto mb-4">
+        <search className="block relative max-w-md mx-auto mb-4">
           <input
-            type="text"
+            type="search"
+            aria-label="Search blog posts"
             placeholder="Search posts..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            // Replaced .border-default and .focus:ring-primary
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
             className="w-full p-2 pl-10 bg-transparent border border-gray-200 dark:border-neutral-800 rounded-md focus:outline-none focus:ring-2 focus:ring-brand-light dark:focus:ring-brand-dark text-brand-light dark:text-brand-dark placeholder-gray-500"
           />
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-500" />
-        </div>
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none" />
+        </search>
 
         {(tags || []).length > 0 && (
           <div className="flex flex-wrap justify-center gap-2 max-w-2xl mx-auto">
-            {Array.from(new Set(tags || [])).map(tag => (
+            {Array.from(new Set(tags || [])).map((tag) => (
               <button
                 key={tag}
+                type="button"
+                aria-pressed={activeTag === tag}
                 onClick={() => toggleTag(tag)}
                 className={`px-3 py-1 text-sm rounded-full border transition-colors ${
-                  activeTag === tag 
-                    ? "bg-brand-light dark:bg-brand-dark text-bg-light dark:text-bg-dark border-brand-light dark:border-brand-dark" 
+                  activeTag === tag
+                    ? "bg-brand-light dark:bg-brand-dark text-bg-light dark:text-bg-dark border-brand-light dark:border-brand-dark"
                     : "bg-transparent border-gray-200 dark:border-neutral-800 text-brand-light dark:text-brand-dark hover:border-gray-400 dark:hover:border-neutral-600"
                 }`}
               >
@@ -109,7 +125,5 @@ const BlogPage = () => {
     </div>
   );
 };
-
-
 
 export default BlogPage;

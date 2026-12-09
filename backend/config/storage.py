@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import os
 import io
-from datetime import date
 from typing import Any
 
 from django.core.files.base import ContentFile
+from django.utils import timezone
 
 from config.constants import WEBP_QUALITY
 
@@ -86,7 +86,7 @@ class CKEditor5Storage(WebPOptimizedStorage):
     """
 
     def _save(self, name: str, content: Any) -> str:
-        today = date.today()
+        today = timezone.localdate()
         folder = f"blog_images/{today.year}/{today.month:02d}"
         name = os.path.join(folder, os.path.basename(name))
         return super()._save(name, content)

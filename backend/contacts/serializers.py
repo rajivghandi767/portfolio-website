@@ -6,7 +6,7 @@ from config.constants import MAX_CONTACT_MESSAGE_LENGTH
 from .models import Contact
 
 
-class ContactSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
+class ContactSerializer(serializers.ModelSerializer):
     message = serializers.CharField(max_length=MAX_CONTACT_MESSAGE_LENGTH)
 
     class Meta:

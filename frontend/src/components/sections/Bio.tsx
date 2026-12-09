@@ -1,10 +1,14 @@
 import { useState, useEffect } from "react";
-import { X } from "../common/Icons";
+import {
+  DEFAULT_PROFILE_PHOTO_SIZE,
+  RESUME_FILENAME,
+} from "../../constants";
 import { Info } from "../../types";
 import apiService from "../../services/api";
 import useApi from "../../hooks/useApi";
 import imageUtils from "../../utils/imageUtils";
 import DataLoader from "../common/DataLoader";
+import { Modal } from "../common/Modal";
 import { Skeleton } from "../common/Skeleton";
 
 const Bio = () => {
@@ -43,6 +47,7 @@ const Bio = () => {
       setResumeError(
         err instanceof Error ? err.message : "Failed to load resume preview",
       );
+      setIsModalOpen(true);
     } finally {
       setIsLoadingResume(false);
     }
@@ -64,7 +69,7 @@ const Bio = () => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "Rajiv_Wallace_Resume.pdf";
+      a.download = RESUME_FILENAME;
       document.body.appendChild(a);
       a.click();
       URL.revokeObjectURL(url);
@@ -77,12 +82,6 @@ const Bio = () => {
     } finally {
       setIsDownloading(false);
     }
-  };
-
-  const handleModalBackdropClick = (
-    e: React.MouseEvent<HTMLDivElement>,
-  ): void => {
-    if (e.target === e.currentTarget) handleCloseModal();
   };
 
   return (
@@ -123,8 +122,8 @@ const Bio = () => {
                     src={imageUrl}
                     alt={`Profile photo of ${bioInfo.greeting || "user"}`}
                     className="object-cover object-top w-full h-full"
-                    width={bioInfo.image_width || 176}
-                    height={bioInfo.image_height || 176}
+                    width={bioInfo.image_width || DEFAULT_PROFILE_PHOTO_SIZE}
+                    height={bioInfo.image_height || DEFAULT_PROFILE_PHOTO_SIZE}
                     fetchPriority="high"
                     loading="eager"
                   />
@@ -139,9 +138,11 @@ const Bio = () => {
                 </p>
                 <div className="mt-4 text-center md:text-left">
                   <button
-                    onClick={() => { void handleViewResume(); }}
+                    type="button"
+                    onClick={() => {
+                      void handleViewResume();
+                    }}
                     disabled={isLoadingResume}
-                    // Replaced .btn .btn-primary
                     className="inline-flex items-center justify-center bg-brand-light dark:bg-brand-dark text-bg-light dark:text-bg-dark hover:bg-neutral-800 dark:hover:bg-gray-200 transition-colors duration-200 px-4 py-2 text-sm rounded-md disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {isLoadingResume ? "Loading..." : "View Resume"}
@@ -153,62 +154,56 @@ const Bio = () => {
         }}
       </DataLoader>
 
-      {isModalOpen && (
-        <div
-          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
-          onClick={handleModalBackdropClick}
-        >
-          {/* Replaced .card with inline styles */}
-          <div className="bg-bg-light dark:bg-bg-dark text-brand-light dark:text-brand-dark border-2 border-gray-200 dark:border-neutral-800 rounded-lg shadow-sm w-full max-w-4xl h-[90vh] overflow-hidden flex flex-col">
-            {/* Replaced .border-default */}
-            <div className="flex justify-between items-center p-4 border-b-2 border-gray-200 dark:border-neutral-800">
-              <h3 className="text-lg font-semibold">Rajiv Wallace Resume</h3>
+      <Modal
+        isOpen={isModalOpen}
+        onClose={handleCloseModal}
+        title="Rajiv Wallace Resume"
+        maxWidth="4xl"
+        panelClassName="h-[90vh]"
+        contentClassName="p-0 overflow-hidden flex-1 min-h-0"
+      >
+        {isLoadingResume ? (
+          <div className="h-full flex flex-col items-center justify-center p-8 gap-4">
+            <Skeleton className="w-full h-12" />
+            <Skeleton className="w-full grow" />
+          </div>
+        ) : resumeError ? (
+          <div className="h-full flex items-center justify-center p-4 text-center">
+            <div
+              role="alert"
+              className="bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-300 p-4 rounded-lg border border-red-200 dark:border-red-900"
+            >
+              {resumeError}
+            </div>
+          </div>
+        ) : resumeUrl ? (
+          <object
+            data={resumeUrl}
+            type="application/pdf"
+            className="w-full h-full border-0"
+          >
+            <div className="flex flex-col items-center justify-center h-full p-4 text-center">
+              <p className="mb-4">
+                Your browser does not support inline PDF viewing.
+              </p>
               <button
-                onClick={handleCloseModal}
-                className="hover:text-neutral-500 dark:hover:text-neutral-400 transition-colors"
+                type="button"
+                onClick={() => {
+                  void handleDownload();
+                }}
+                disabled={isDownloading}
+                className="inline-flex items-center justify-center bg-brand-light dark:bg-brand-dark text-bg-light dark:text-bg-dark hover:bg-neutral-800 dark:hover:bg-gray-200 transition-colors duration-200 px-4 py-2 text-sm rounded-md disabled:opacity-50"
               >
-                <X size={20} />
+                {isDownloading ? "Downloading..." : "Download PDF"}
               </button>
             </div>
-            <div className="flex-1 min-h-0">
-              {isLoadingResume ? (
-                <div className="h-full flex flex-col items-center justify-center p-8 gap-4">
-                  <Skeleton className="w-full h-12" />
-                  <Skeleton className="w-full grow" />
-                </div>
-              ) : resumeError ? (
-                <div className="h-full flex items-center justify-center p-4 text-center">
-                  <div className="bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-300 p-4 rounded-lg border border-red-200 dark:border-red-900">
-                    {resumeError}
-                  </div>
-                </div>
-              ) : resumeUrl ? (
-                <object
-                  data={resumeUrl}
-                  type="application/pdf"
-                  className="w-full h-full border-0"
-                >
-                  <div className="flex flex-col items-center justify-center h-full p-4 text-center">
-                    <p className="mb-4">Your browser does not support inline PDF viewing.</p>
-                    <button
-                      onClick={() => { void handleDownload(); }}
-                      disabled={isDownloading}
-                      className="inline-flex items-center justify-center bg-brand-light dark:bg-brand-dark text-bg-light dark:text-bg-dark hover:bg-neutral-800 dark:hover:bg-gray-200 transition-colors duration-200 px-4 py-2 text-sm rounded-md disabled:opacity-50"
-                    >
-                      {isDownloading ? "Downloading..." : "Download PDF"}
-                    </button>
-                  </div>
-                </object>
-              ) : (
-                <div className="h-full flex items-center justify-center">
-                  <p>Could not load resume preview.</p>
-                </div>
-              )}
-            </div>
-
+          </object>
+        ) : (
+          <div className="h-full flex items-center justify-center">
+            <p>Could not load resume preview.</p>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </>
   );
 };

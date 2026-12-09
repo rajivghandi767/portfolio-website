@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from http import HTTPStatus
 import logging
 from typing import Any
 
@@ -8,7 +9,11 @@ from django.db import models
 from django.utils import timezone
 from django.conf import settings
 
-from config.constants import DISCORD_MESSAGE_PREVIEW_LENGTH, DISCORD_WEBHOOK_TIMEOUT
+from config.constants import (
+    DISCORD_EMBED_COLOR_SUCCESS,
+    DISCORD_MESSAGE_PREVIEW_LENGTH,
+    DISCORD_WEBHOOK_TIMEOUT,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -41,14 +46,14 @@ class Contact(models.Model):
     def _send_discord_notification(self) -> bool:
         webhook_url: str | None = getattr(settings, "DISCORD_WEBHOOK_URL", None)
         
-        # Print to console in local development
+        # Log to console in local development when webhook is unset
         if getattr(settings, "DEBUG", False) and not webhook_url:
-            print("\n" + "=" * 50)
-            print("📨 NEW CONTACT FORM SUBMISSION (LOCAL DEV)")
-            print(f"Name: {self.name}")
-            print(f"Email: {self.email}")
-            print(f"Message:\n{self.message}")
-            print("=" * 50 + "\n")
+            logger.info(
+                "Local dev contact submission from %s <%s>: %s",
+                self.name,
+                self.email,
+                self.message[:DISCORD_MESSAGE_PREVIEW_LENGTH],
+            )
             return True
 
         if not webhook_url:
@@ -58,7 +63,7 @@ class Contact(models.Model):
         try:
             embed: dict[str, Any] = {
                 "title": "🔔 New Contact Form Submission",
-                "color": 0x00FF00,
+                "color": DISCORD_EMBED_COLOR_SUCCESS,
                 "fields": [
                     {"name": "👤 Name", "value": self.name, "inline": True},
                     {"name": "📧 Email", "value": self.email, "inline": True},
@@ -81,12 +86,13 @@ class Contact(models.Model):
                 "username": "Portfolio Bot",
                 "avatar_url": f"{self._get_site_url()}/static/images/bot-avatar.png",
                 "embeds": [embed],
+                "allowed_mentions": {"parse": []},
             }
 
             response = requests.post(
                 webhook_url, json=payload, timeout=DISCORD_WEBHOOK_TIMEOUT
             )
-            if response.status_code == 204:
+            if response.status_code == HTTPStatus.NO_CONTENT:
                 logger.info("Discord notification sent successfully")
                 return True
             else:

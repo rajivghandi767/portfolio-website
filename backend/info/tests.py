@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import io
 from PIL import Image
+from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Info
+from .models import Info, Resume
 
 
 def get_test_image(width: int = 120, height: int = 80, name: str = "test.jpg") -> SimpleUploadedFile:
@@ -52,3 +53,15 @@ class InfoModelAndAPITests(APITestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertGreaterEqual(len(response.data), 1)
+
+    def test_invalid_resume_save_preserves_active_resume(self) -> None:
+        pdf_file = SimpleUploadedFile(
+            "resume.pdf", b"%PDF-1.4 test", content_type="application/pdf"
+        )
+        existing = Resume.objects.create(file=pdf_file, is_active=True)
+
+        with self.assertRaises(ValidationError):
+            Resume(file=None, is_active=True).save()
+
+        existing.refresh_from_db()
+        self.assertTrue(existing.is_active)

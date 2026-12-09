@@ -15,7 +15,7 @@ from .serializers import ContactSerializer
 logger = logging.getLogger(__name__)
 
 
-class ContactViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):  # type: ignore[type-arg]
+class ContactViewSet(mixins.CreateModelMixin, viewsets.GenericViewSet):
     http_method_names = ["post", "options"]
     queryset = Contact.objects.all()
     serializer_class = ContactSerializer

@@ -26,14 +26,14 @@ logger = logging.getLogger(__name__)
 
 
 @method_decorator(cache_page(settings.CACHE_TTL), name="dispatch")
-class InfoViewSet(viewsets.ReadOnlyModelViewSet):  # type: ignore[type-arg]
+class InfoViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Info.objects.all()
     serializer_class = InfoSerializer
     permission_classes = [IsAuthenticatedOrReadOnly]
 
 
 @method_decorator(cache_page(settings.CACHE_TTL), name="dispatch")
-class ResumeViewSet(viewsets.ReadOnlyModelViewSet):  # type: ignore[type-arg]
+class ResumeViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Resume.objects.all().order_by("-uploaded_at")
     permission_classes = [IsAuthenticatedOrReadOnly]
 

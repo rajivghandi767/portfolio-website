@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ChevronRight, Github } from "../common/Icons";
 import { Project, PageProps } from "../../types";
 import apiService from "../../services/api";
@@ -8,13 +8,18 @@ import DataLoader from "../common/DataLoader";
 import { CardSkeleton } from "../common/Skeleton";
 
 const Projects = ({ limit = 3 }: PageProps) => {
-  const isProjectsPage = window.location.pathname === "/projects";
+  const { pathname } = useLocation();
+  const isProjectsPage = pathname === "/projects";
   const {
     data: projects,
     isLoading,
     error,
-  } = useApi<Project[]>(() => 
-    apiService.projects.getAll(isProjectsPage ? { is_visible: true } : { is_visible: true, limit })
+  } = useApi<Project[]>(
+    () =>
+      apiService.projects.getAll(
+        isProjectsPage ? { is_visible: true } : { is_visible: true, limit },
+      ),
+    [isProjectsPage, limit],
   );
 
   return (
@@ -55,11 +60,12 @@ const Projects = ({ limit = 3 }: PageProps) => {
 
               {shouldShowSeeMore && (
                 <div className="flex justify-center mt-8">
-                  <Link to="/projects">
-                    <button className="inline-flex items-center justify-center rounded-md font-medium transition-colors duration-200 px-4 py-2 bg-transparent border-2 border-gray-200 dark:border-neutral-800 text-brand-light dark:text-brand-dark hover:border-brand-light dark:hover:border-brand-dark gap-2">
-                      <span>See More Projects</span>
-                      <ChevronRight size={16} />
-                    </button>
+                  <Link
+                    to="/projects"
+                    className="inline-flex items-center justify-center rounded-md font-medium transition-colors duration-200 px-4 py-2 bg-transparent border-2 border-gray-200 dark:border-neutral-800 text-brand-light dark:text-brand-dark hover:border-brand-light dark:hover:border-brand-dark gap-2"
+                  >
+                    <span>See More Projects</span>
+                    <ChevronRight size={16} />
                   </Link>
                 </div>
               )}

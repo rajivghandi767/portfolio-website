@@ -7,12 +7,12 @@ from blog.models import Category, Post
 
 
 @admin.register(Category)
-class CategoryAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
+class CategoryAdmin(admin.ModelAdmin):
     pass
 
 
 @admin.register(Post)
-class PostAdmin(admin.ModelAdmin):  # type: ignore[type-arg]
+class PostAdmin(admin.ModelAdmin):
     list_display = ("title", "status", "publish_date", "created_on", "order", "preview_link")
     list_editable = ("status", "order")
     list_filter = ("status", "publish_date")

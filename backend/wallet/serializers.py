@@ -1,14 +1,13 @@
 from __future__ import annotations
 
-from typing import Optional
-
 from rest_framework import serializers
 from rest_framework.request import Request
 
+from config.utils import resolve_file_url
 from .models import Card
 
 
-class CardSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
+class CardSerializer(serializers.ModelSerializer):
     image_url = serializers.SerializerMethodField()
 
     class Meta:
@@ -25,10 +24,6 @@ class CardSerializer(serializers.ModelSerializer):  # type: ignore[type-arg]
             "order",
         ]
 
-    def get_image_url(self, obj: Card) -> Optional[str]:
-        if obj.image and hasattr(obj.image, "url"):
-            request: Optional[Request] = self.context.get("request")
-            if request:
-                return request.build_absolute_uri(obj.image.url)
-            return obj.image.url
-        return None
+    def get_image_url(self, obj: Card) -> str | None:
+        request: Request | None = self.context.get("request")
+        return resolve_file_url(obj.image, request)

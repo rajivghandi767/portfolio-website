@@ -89,7 +89,7 @@ const Header = () => {
         const headerHeight = header ? header.getBoundingClientRect().height : 0;
         const sectionPosition = section.getBoundingClientRect().top;
         const offsetPosition =
-          sectionPosition + window.pageYOffset - headerHeight;
+          sectionPosition + window.scrollY - headerHeight;
 
         window.scrollTo({
           top: offsetPosition,

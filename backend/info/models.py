@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
-from django.db import models
+from typing import Any
+from django.db import models, transaction
 from django.core.exceptions import ValidationError
+
+from config.constants import BYTES_PER_KB, BYTES_PER_MB, MIN_BIO_LENGTH
 
 logger = logging.getLogger(__name__)
 
@@ -67,8 +69,10 @@ class Info(models.Model):
             raise ValidationError(
                 {"substack": "Substack URL must start with http:// or https://"}
             )
-        if len(self.bio) < 10:
-            raise ValidationError({"bio": "Bio must be at least 10 characters long."})
+        if len(self.bio) < MIN_BIO_LENGTH:
+            raise ValidationError(
+                {"bio": f"Bio must be at least {MIN_BIO_LENGTH} characters long."}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:  # type: ignore[override]
         is_new = self.pk is None
@@ -90,7 +94,7 @@ class Info(models.Model):
         return bool(self.profile_photo)
 
     @property
-    def profile_photo_url(self) -> Optional[str]:
+    def profile_photo_url(self) -> str | None:
         if self.profile_photo:
             try:
                 return self.profile_photo.url
@@ -126,19 +130,24 @@ class Resume(models.Model):
     def save(self, *args: Any, **kwargs: Any) -> None:  # type: ignore[override]
         is_new = self.pk is None
         try:
-            if self.is_active:
-                Resume.objects.exclude(pk=self.pk).update(is_active=False)
-                logger.info(
-                    f"Deactivated other resumes for new active resume: {self.file.name if self.file else 'N/A'}"
-                )
             self.full_clean()
-            super().save(*args, **kwargs)  # type: ignore[arg-type]
+            with transaction.atomic():
+                if self.is_active:
+                    Resume.objects.exclude(pk=self.pk).update(is_active=False)
+                    logger.info(
+                        "Deactivated other resumes for new active resume: %s",
+                        self.file.name if self.file else "N/A",
+                    )
+                super().save(*args, **kwargs)  # type: ignore[arg-type]
             action = "uploaded" if is_new else "updated"
             logger.info(
-                f"Resume {action}: {self.file.name if self.file else 'N/A'} (Active: {self.is_active})"
+                "Resume %s: %s (Active: %s)",
+                action,
+                self.file.name if self.file else "N/A",
+                self.is_active,
             )
         except Exception as e:
-            logger.error(f"Error saving Resume object: {str(e)}", exc_info=True)
+            logger.error("Error saving Resume object: %s", e, exc_info=True)
             raise
 
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:  # type: ignore[override]
@@ -160,12 +169,11 @@ class Resume(models.Model):
     def file_size_display(self) -> str:
         if self.file and self.file.size:
             size: int = self.file.size
-            if size < 1024:
+            if size < BYTES_PER_KB:
                 return f"{size} bytes"
-            elif size < 1024 * 1024:
-                return f"{size / 1024:.1f} KB"
-            else:
-                return f"{size / (1024 * 1024):.1f} MB"
+            if size < BYTES_PER_MB:
+                return f"{size / BYTES_PER_KB:.1f} KB"
+            return f"{size / BYTES_PER_MB:.1f} MB"
         return "Unknown size"
 
     @property
@@ -173,7 +181,7 @@ class Resume(models.Model):
         return bool(self.file)
 
     @property
-    def file_url(self) -> Optional[str]:
+    def file_url(self) -> str | None:
         if self.file:
             try:
                 return self.file.url
@@ -182,26 +190,26 @@ class Resume(models.Model):
         return None
 
     @classmethod
-    def get_active_resume(cls) -> Optional["Resume"]:
+    def get_active_resume(cls) -> Resume | None:
         try:
             return cls.objects.filter(is_active=True).latest("uploaded_at")
         except cls.DoesNotExist:
             return None
 
     @classmethod
-    def activate_resume(cls, resume_id: int) -> "Resume":
+    def activate_resume(cls, resume_id: int) -> Resume:
         try:
-            cls.objects.update(is_active=False)
-            resume = cls.objects.get(pk=resume_id)
-            resume.is_active = True  # type: ignore[assignment]
-            resume.save()
+            with transaction.atomic():
+                resume = cls.objects.get(pk=resume_id)
+                resume.is_active = True
+                resume.save()
             logger.info(
-                f"Resume activated: {resume.file.name if resume.file else 'N/A'}"
+                "Resume activated: %s", resume.file.name if resume.file else "N/A"
             )
             return resume
         except cls.DoesNotExist:
-            logger.error(f"Resume with ID {resume_id} not found")
+            logger.error("Resume with ID %s not found", resume_id)
             raise ValidationError(f"Resume with ID {resume_id} not found")
         except Exception as e:
-            logger.error(f"Error activating resume: {str(e)}")
+            logger.error("Error activating resume: %s", e)
             raise
