@@ -13,7 +13,7 @@ export function ProjectSwitcher({ align = "right" }: ProjectSwitcherProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
   
   const { data: projectsData } = useApi<Project[]>(
-    () => apiService.projects.getAll({ is_visible_switcher: true }),
+    () => apiService.projects.getAll({ switcher: true }),
     [],
     "projects-switcher",
   );

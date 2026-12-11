@@ -9,4 +9,3 @@ export const NOTIFICATION_DURATION_MS = 5_000;
 export const MAX_CARD_TAGS = 3;
 export const MAX_CONTACT_MESSAGE_LENGTH = 2_000;
 export const DEFAULT_PROFILE_PHOTO_SIZE = 176;
-export const RESUME_FILENAME = "Rajiv_Wallace_Resume.pdf";

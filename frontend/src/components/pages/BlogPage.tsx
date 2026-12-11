@@ -24,7 +24,7 @@ const BlogPage = () => {
 
   const params: Record<string, string> = {};
   if (debouncedSearchTerm) params.search = debouncedSearchTerm;
-  if (activeTag) params.categories__name = activeTag;
+  if (activeTag) params.tag = activeTag;
 
   const {
     data: posts,
@@ -71,7 +71,7 @@ const BlogPage = () => {
 
         {(tags || []).length > 0 && (
           <div className="flex flex-wrap justify-center gap-2 max-w-2xl mx-auto">
-            {Array.from(new Set(tags || [])).map((tag) => (
+            {(tags || []).map((tag) => (
               <button
                 key={tag}
                 type="button"

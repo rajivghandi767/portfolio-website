@@ -9,7 +9,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Post
+from .models import Category, Post
 
 User = get_user_model()
 
@@ -110,3 +110,28 @@ class BlogModelAndAPITests(APITestCase):
             f"{reverse('post-preview-detail', kwargs={'pk': draft_b.slug})}?token={token_a}"
         )
         self.assertEqual(replay_resp.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_post_list_supports_limit_and_tag_filter(self) -> None:
+        cat_devops = Category.objects.create(name="DevOps")
+        cat_python = Category.objects.create(name="Python")
+        p1 = Post.objects.create(
+            title="Post One",
+            body="First body",
+            status=Post.StatusChoices.PUBLISHED,
+        )
+        p1.categories.add(cat_devops)
+        p2 = Post.objects.create(
+            title="Post Two",
+            body="Second body",
+            status=Post.StatusChoices.PUBLISHED,
+        )
+        p2.categories.add(cat_python)
+
+        limited = self.client.get(f"{reverse('post-list')}?limit=1")
+        self.assertEqual(limited.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(limited.data), 1)
+
+        tagged = self.client.get(f"{reverse('post-list')}?tag=DevOps")
+        self.assertEqual(tagged.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(tagged.data), 1)
+        self.assertEqual(tagged.data[0]["title"], "Post One")

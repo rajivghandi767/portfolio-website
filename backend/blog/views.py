@@ -14,12 +14,15 @@ from rest_framework import mixins, viewsets
 from rest_framework.permissions import IsAuthenticatedOrReadOnly, AllowAny
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.decorators import action
+from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.filters import SearchFilter
+import django_filters
 from django_filters.rest_framework import DjangoFilterBackend
 from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
 
 from config.constants import (
+    MAX_QUERY_LIMIT,
     OG_IMAGE_HEIGHT,
     OG_IMAGE_WIDTH,
     PREVIEW_TOKEN_MAX_AGE,
@@ -88,6 +91,17 @@ class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticatedOrReadOnly]
 
 
+class PostFilter(django_filters.FilterSet):
+    tag = django_filters.CharFilter(field_name="categories__name", lookup_expr="exact")
+    categories__name = django_filters.CharFilter(
+        field_name="categories__name", lookup_expr="exact"
+    )
+
+    class Meta:
+        model = Post
+        fields = ["tag", "categories__name"]
+
+
 @method_decorator(cache_page(settings.CACHE_TTL), name="dispatch")
 class PostViewSet(viewsets.ReadOnlyModelViewSet):
     """
@@ -100,12 +114,8 @@ class PostViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = PostSerializer
     permission_classes = [IsAuthenticatedOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter]
-    # django-filter requires actual model field names. The Post model stores
-    # categories via a ManyToManyField named 'categories'. 'tags' is only a
-    # SerializerMethodField alias computed at serialization time — it doesn't
-    # exist in the database and cannot be used for ORM filtering.
-    filterset_fields = {'categories__name': ['exact']}
-    search_fields = ['title', 'body', 'categories__name']
+    filterset_class = PostFilter
+    search_fields = ["title", "body", "categories__name"]
 
     def get_queryset(self) -> QuerySet[Post]:
         return (
@@ -115,6 +125,25 @@ class PostViewSet(viewsets.ReadOnlyModelViewSet):
             .prefetch_related("categories")
             .distinct()
         )
+
+    def list(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        queryset = self.filter_queryset(self.get_queryset())
+        limit_raw = request.query_params.get("limit")
+        if limit_raw:
+            try:
+                limit = int(limit_raw)
+                if limit > 0:
+                    queryset = queryset[: min(limit, MAX_QUERY_LIMIT)]
+            except ValueError:
+                pass
+
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+
+        serializer = self.get_serializer(queryset, many=True)
+        return Response(serializer.data)
 
     @action(detail=False)
     def tags(self, request: HttpRequest) -> Response:

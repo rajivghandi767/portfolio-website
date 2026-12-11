@@ -12,7 +12,7 @@ The application is built with a **Django REST backend** and a **React TypeScript
 
 ## 🌟 Features & Technical Highlights
 
-- **🚀 Central Django REST API (Smart Server)**: A scalable backend architecture serving dynamic, server-sorted content (`switcher_order`) for my projects, blog, and wallet, with N+1 query prefetching (`.prefetch_related("categories", "tags")`), shared slug/PK resolution (`get_object_by_pk_or_slug`), `POST`-only rate-limited contact submissions (`20/hour`), and full static type checking (`mypy` + `django-stubs` + `djangorestframework-stubs`).
+- **🚀 Central Django REST API (Smart Server)**: A scalable backend architecture serving dynamic, server-sorted content (`switcher_order`) for my projects, blog, and wallet, with N+1 query prefetching (`Post` prefetches `categories`, `Project` prefetches `tags`), bounded `?limit=` slicing, abstract `?tag=` filtering, shared slug/PK resolution (`get_object_by_pk_or_slug`), `Content-Disposition` resume downloads, `POST`-only rate-limited contact submissions (`20/hour`), and full static type checking (`mypy` + `django-stubs` + `djangorestframework-stubs`).
 - **⚛️ React & TypeScript (Dumb Client)**: A modern, responsive, and strictly-typed frontend (`typescript-eslint` type-checked rules across `src/` and tests) built for performance, in-flight API request deduplication (`useApi`), and anchor-aware lazy section mounting (`LazySection`).
 - **🐳 Consolidated Production Containerization**: In production, a multi-stage `portfolio-nginx` container builds and serves the compiled React SPA directly while reverse-proxying `/api/`, `/admin/`, `/health/`, and social-crawler SEO endpoints to `portfolio-backend`. Local development preserves hot-reloading containers via `docker-compose.yml`.
 - **🤖 Automated CI/CD (GitHub Actions)**: A robust pipeline that automatically runs tests, builds Docker images, and deploys updates to my production server upon merging to `main`.
@@ -26,7 +26,7 @@ The application is built with a **Django REST backend** and a **React TypeScript
 As a public-facing portfolio and blog, traffic is overwhelmingly read-heavy. The Django REST Framework (DRF) backend is optimized to handle viral traffic spikes using industry-standard caching middlewares:
 
 - **Dispatch Interception:** The `@cache_page` decorator is applied directly to the DRF ViewSets, intercepting the request lifecycle before it ever reaches the database or the JSON renderer. 
-- **Instant Response Times:** Complex ORM operations for fetching serialized blog posts, categories, and paginated content are bypassed entirely, serving responses directly from Redis memory for ultra-fast, sub-10ms delivery.
+- **Instant Response Times:** Complex ORM operations for fetching serialized blog posts, categories, projects, and `?limit=`-bounded lists are bypassed entirely, serving pagination-free responses directly from Redis memory for ultra-fast, sub-10ms delivery.
 
 ---
 
@@ -75,6 +75,7 @@ As a public-facing portfolio and blog, traffic is overwhelmingly read-heavy. The
 │   ├── 🔍 mypy.ini
 │   ├── 📦 pyproject.toml
 │   ├── 🔒 uv.lock
+│   ├── 🐳 Dockerfile
 │   ├── 🐳 Dockerfile.prod
 │   └── 🚀 manage.py
 ├── 📁 frontend/
@@ -83,6 +84,10 @@ As a public-facing portfolio and blog, traffic is overwhelmingly read-heavy. The
 ├── 📁 nginx/
 │   ├── 🌐 nginx.conf
 │   └── 🐳 Dockerfile
+├── 📁 terraform/
+│   ├── ☁️ main.tf
+│   ├── ⚙️ provider.tf
+│   └── 🔧 variables.tf
 ├── 🐳 docker-compose.yml
 ├── 🐳 docker-compose.prod.yml
 ├── 📄 .env.example
@@ -112,7 +117,7 @@ This project is deployed in a custom [Home Lab](https://github.com/rajivghandi76
 
 **GitHub Actions** monitors the `main` branch. On commit:
 
-1.  Automated tests and static checks are executed (`python manage.py test`, `Dockerfile.prod` + `gunicorn --check-config`, `npm ci`, `eslint`, `tsc -b && vite build`, and `vitest`).
+1.  Automated tests and static checks are executed (`python manage.py test`, `mypy .`, `Dockerfile.prod` + `gunicorn --check-config`, `npm ci`, `eslint`, `tsc -b && vite build`, and `vitest`).
 2.  Docker images are built, tagged, and pushed to a **Private GitHub Container Registry**.
 3.  **HashiCorp Vault** is securely queried during the deploy stage to dynamically inject environment variables into the host agent.
 4.  The production environment immediately pulls the new images and updates the containers via host-serialized (`flock`) rolling restarts (`docker compose up -d --wait`) with automatic rollback on healthcheck failure.
