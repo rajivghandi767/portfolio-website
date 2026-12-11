@@ -1,8 +1,5 @@
 import { useState, useEffect } from "react";
-import {
-  DEFAULT_PROFILE_PHOTO_SIZE,
-  RESUME_FILENAME,
-} from "../../constants";
+import { DEFAULT_PROFILE_PHOTO_SIZE } from "../../constants";
 import { Info } from "../../types";
 import apiService from "../../services/api";
 import useApi from "../../hooks/useApi";
@@ -65,11 +62,11 @@ const Bio = () => {
     setIsDownloading(true);
     setResumeError(null);
     try {
-      const blob = await apiService.resume.download();
+      const { blob, filename } = await apiService.resume.download();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = RESUME_FILENAME;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
       URL.revokeObjectURL(url);

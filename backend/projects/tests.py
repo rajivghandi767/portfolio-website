@@ -60,3 +60,30 @@ class ProjectAPITests(APITestCase):
         detail_resp: Response = self.client.get(f"{detail_url}?limit=1")
         self.assertEqual(detail_resp.status_code, status.HTTP_200_OK)
         self.assertEqual(detail_resp.data["title"], "Test Project")
+
+    def test_switcher_query_param_filters_and_orders_switcher_projects(self) -> None:
+        self.project.is_visible_switcher = True
+        self.project.switcher_order = 2
+        self.project.save(update_fields=["is_visible_switcher", "switcher_order"])
+        Project.objects.create(
+            title="Top Switcher Project",
+            description="Priority switcher item",
+            repo="https://github.com/test/top",
+            deployed_url="https://top.example.com",
+            is_visible_switcher=True,
+            switcher_order=1,
+            order=5,
+        )
+        Project.objects.create(
+            title="Hidden From Switcher",
+            description="Not in switcher",
+            repo="https://github.com/test/hidden",
+            deployed_url="https://hidden.example.com",
+            is_visible_switcher=False,
+            order=0,
+        )
+
+        resp: Response = self.client.get(f"{self.list_url}?switcher=true")
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        titles = [item["title"] for item in resp.data]
+        self.assertEqual(titles, ["Top Switcher Project", "Test Project"])

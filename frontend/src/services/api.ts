@@ -147,10 +147,36 @@ async function fetchApi<T>(
   };
 }
 
-async function fetchBlob(
+function parseContentDispositionFilename(
+  header: string | null,
+  fallback = "resume.pdf",
+): string {
+  if (!header) {
+    return fallback;
+  }
+  const utf8Match = /filename\*=UTF-8''([^;\n]+)/i.exec(header);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim());
+    } catch {
+      return utf8Match[1].trim();
+    }
+  }
+  const quotedMatch = /filename="([^"]+)"/i.exec(header);
+  if (quotedMatch?.[1]) {
+    return quotedMatch[1].trim();
+  }
+  const bareMatch = /filename=([^;\n]+)/i.exec(header);
+  if (bareMatch?.[1]) {
+    return bareMatch[1].trim();
+  }
+  return fallback;
+}
+
+async function fetchBlobWithMeta(
   endpoint: string,
   options: RequestInit = {},
-): Promise<Blob> {
+): Promise<{ blob: Blob; filename: string }> {
   const url = buildEndpointUrl(endpoint);
   const response = await fetch(url, {
     ...options,
@@ -168,7 +194,11 @@ async function fetchBlob(
     );
   }
 
-  return response.blob();
+  const filename = parseContentDispositionFilename(
+    response.headers.get("content-disposition"),
+  );
+  const blob = await response.blob();
+  return { blob, filename };
 }
 
 const apiService = {
@@ -181,7 +211,8 @@ const apiService = {
   resume: {
     view: async (): Promise<Blob> => {
       try {
-        return await fetchBlob("resume/view");
+        const { blob } = await fetchBlobWithMeta("resume/view");
+        return blob;
       } catch (error) {
         throw new Error("Failed to load resume for viewing. Please try again.", {
           cause: error,
@@ -189,9 +220,9 @@ const apiService = {
       }
     },
 
-    download: async (): Promise<Blob> => {
+    download: async (): Promise<{ blob: Blob; filename: string }> => {
       try {
-        return await fetchBlob("resume/download");
+        return await fetchBlobWithMeta("resume/download");
       } catch (error) {
         throw new Error("Failed to download resume. Please try again.", {
           cause: error,

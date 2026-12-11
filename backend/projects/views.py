@@ -30,10 +30,15 @@ class ProjectViewSet(viewsets.ReadOnlyModelViewSet):
         )
 
         is_visible: Optional[str] = self.request.query_params.get("is_visible")
+        switcher: Optional[str] = self.request.query_params.get("switcher")
         get_all: Optional[str] = self.request.query_params.get("all")
 
         if is_visible == "true":
             queryset = queryset.filter(is_visible=True)
+        elif switcher == "true":
+            queryset = queryset.filter(is_visible_switcher=True).order_by(
+                "switcher_order", "order"
+            )
         elif get_all == "true":
             queryset = queryset.filter(Q(is_visible=True) | Q(is_visible_switcher=True))
         else:
