@@ -8,7 +8,6 @@ from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
-from django.views.decorators.cache import cache_page
 from django.conf import settings
 from rest_framework import mixins, viewsets
 from rest_framework.permissions import IsAuthenticatedOrReadOnly, AllowAny
@@ -21,7 +20,9 @@ import django_filters
 from django_filters.rest_framework import DjangoFilterBackend
 from django.core.signing import TimestampSigner, BadSignature, SignatureExpired
 
+from config.cache import versioned_cache_page
 from config.constants import (
+    CACHE_NAMESPACE_BLOG,
     MAX_QUERY_LIMIT,
     OG_IMAGE_HEIGHT,
     OG_IMAGE_WIDTH,
@@ -77,7 +78,7 @@ class PostPreviewViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
         return obj
 
 
-@method_decorator(cache_page(settings.CACHE_TTL), name="dispatch")
+@method_decorator(versioned_cache_page(CACHE_NAMESPACE_BLOG), name="dispatch")
 class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Serves blog category definitions.
@@ -102,7 +103,7 @@ class PostFilter(django_filters.FilterSet):
         fields = ["tag", "categories__name"]
 
 
-@method_decorator(cache_page(settings.CACHE_TTL), name="dispatch")
+@method_decorator(versioned_cache_page(CACHE_NAMESPACE_BLOG), name="dispatch")
 class PostViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Serves blog posts and their metadata.
@@ -160,6 +161,7 @@ class PostViewSet(viewsets.ReadOnlyModelViewSet):
         return obj
 
 
+@versioned_cache_page(CACHE_NAMESPACE_BLOG)
 def seo_blog_post(request: HttpRequest, slug: str) -> HttpResponse:
     published_posts = Post.objects.filter(
         status=Post.StatusChoices.PUBLISHED, publish_date__lte=timezone.now()

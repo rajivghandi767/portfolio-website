@@ -25,7 +25,8 @@ The application is built with a **Django REST backend** and a **React TypeScript
 
 As a public-facing portfolio and blog, traffic is overwhelmingly read-heavy. The Django REST Framework (DRF) backend is optimized to handle viral traffic spikes using industry-standard caching middlewares:
 
-- **Dispatch Interception:** The `@cache_page` decorator is applied directly to the DRF ViewSets, intercepting the request lifecycle before it ever reaches the database or the JSON renderer. 
+- **Versioned Dispatch Interception:** A namespace-versioned `@versioned_cache_page` decorator wraps the DRF ViewSets and social-crawler SEO endpoints (`/api/seo/home/`, `/api/seo/blog/<slug>/`), intercepting the request lifecycle before it reaches Postgres or the JSON renderer.
+- **O(1) Write-Time Invalidation:** Django `post_save`, `post_delete`, and `m2m_changed` signals rotate only the affected namespace token after transaction commit (`transaction.on_commit`), so Django Admin edits reflect immediately without flushing Redis sessions or DRF throttle counters.
 - **Instant Response Times:** Complex ORM operations for fetching serialized blog posts, categories, projects, and `?limit=`-bounded lists are bypassed entirely, serving pagination-free responses directly from Redis memory for ultra-fast, sub-10ms delivery.
 
 ---

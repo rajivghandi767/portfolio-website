@@ -6,7 +6,6 @@ from typing import Any, Union
 
 from django.http import FileResponse, HttpRequest, HttpResponse
 from django.utils.decorators import method_decorator
-from django.views.decorators.cache import cache_page
 from django.conf import settings
 from rest_framework import viewsets, status
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
@@ -14,7 +13,9 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.request import Request
 
+from config.cache import versioned_cache_page
 from config.constants import (
+    CACHE_NAMESPACE_INFO,
     OG_IMAGE_HEIGHT,
     OG_IMAGE_WIDTH,
     SEO_DESCRIPTION_MAX_LENGTH,
@@ -25,14 +26,14 @@ from .serializers import InfoSerializer, ResumeSerializer, ResumeListSerializer
 logger = logging.getLogger(__name__)
 
 
-@method_decorator(cache_page(settings.CACHE_TTL), name="dispatch")
+@method_decorator(versioned_cache_page(CACHE_NAMESPACE_INFO), name="dispatch")
 class InfoViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Info.objects.all()
     serializer_class = InfoSerializer
     permission_classes = [IsAuthenticatedOrReadOnly]
 
 
-@method_decorator(cache_page(settings.CACHE_TTL), name="dispatch")
+@method_decorator(versioned_cache_page(CACHE_NAMESPACE_INFO), name="dispatch")
 class ResumeViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Resume.objects.all().order_by("-uploaded_at")
     permission_classes = [IsAuthenticatedOrReadOnly]
@@ -151,6 +152,7 @@ class ResumeViewSet(viewsets.ReadOnlyModelViewSet):
             )
 
 
+@versioned_cache_page(CACHE_NAMESPACE_INFO)
 def seo_home_page(request: HttpRequest) -> HttpResponse:
     info = Info.objects.first()
 

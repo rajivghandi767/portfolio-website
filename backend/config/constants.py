@@ -6,6 +6,16 @@ PREVIEW_TOKEN_MAX_AGE = 7200
 # API pagination/limit guardrails
 MAX_QUERY_LIMIT = 100
 
+# Redis cache namespace versioning (O(1) write-time invalidation without flushing sessions)
+CACHE_NAMESPACE_BLOG = "blog"
+CACHE_NAMESPACE_INFO = "info"
+CACHE_NAMESPACE_PROJECTS = "projects"
+CACHE_NAMESPACE_WALLET = "wallet"
+CACHE_VERSION_KEY_PREFIX = "portfolio_cache_ver:"
+CACHE_VERSION_TTL = 60 * 60 * 24 * 30  # 30 days (far exceeds CACHE_TTL)
+CACHE_TOKEN_HEX_LENGTH = 12
+CACHE_M2M_MUTATION_ACTIONS = frozenset({"post_add", "post_remove", "post_clear"})
+
 # SEO & Open Graph metadata constants
 SEO_DESCRIPTION_MAX_LENGTH = 160
 OG_IMAGE_WIDTH = 1200
