@@ -12,8 +12,8 @@ SECRET_KEY = os.getenv(
     "DJANGO_SECRET_KEY", "django-insecure-local-testing-key-portfolio"
 )
 
-# Disable caching for local development
-CACHE_TTL = 0
+# Disable response caching by default in local dev (set CACHE_TTL=900 to simulate prod Redis caching)
+CACHE_TTL = int(os.getenv("CACHE_TTL", "0"))
 
 ALLOWED_HOSTS = os.getenv(
     "ALLOWED_HOSTS", "localhost,127.0.0.1,portfolio-backend"
@@ -111,6 +111,7 @@ if is_service_available(redis_host, redis_port):
             "LOCATION": REDIS_URL,
         }
     }
+    SESSION_ENGINE = "django.contrib.sessions.backends.cache"
 else:
     print("⚠️ Redis unreachable. Falling back to LocMemCache.")
     CACHES = {

@@ -1,5 +1,5 @@
 # Stage 1: Build the React SPA
-FROM node:24-alpine AS frontend-build
+FROM node:26-alpine AS frontend-build
 
 ENV NODE_OPTIONS="--max-old-space-size=1024"
 
