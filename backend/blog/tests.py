@@ -3,8 +3,10 @@ from __future__ import annotations
 import io
 from PIL import Image
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.signing import TimestampSigner
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -135,3 +137,46 @@ class BlogModelAndAPITests(APITestCase):
         self.assertEqual(tagged.status_code, status.HTTP_200_OK)
         self.assertEqual(len(tagged.data), 1)
         self.assertEqual(tagged.data[0]["title"], "Post One")
+
+    @override_settings(CACHE_TTL=300)
+    def test_post_save_invalidates_api_and_seo_cache_without_clearing_sessions(self) -> None:
+        cache.clear()
+        cache.set("django.contrib.sessions.cache_sentinel", "keep-alive", timeout=300)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            post = Post.objects.create(
+                title="Initial Title",
+                body="Initial body content.",
+                status=Post.StatusChoices.PUBLISHED,
+            )
+
+        list_url = reverse("post-list")
+        seo_url = reverse("seo-blog-post", kwargs={"slug": post.slug})
+
+        # First reads populate Redis/LocMem cache; second reads should hit cache with 0 DB queries.
+        first_api = self.client.get(list_url)
+        self.assertEqual(first_api.data[0]["title"], "Initial Title")
+        with self.assertNumQueries(0):
+            cached_api = self.client.get(list_url)
+            self.assertEqual(cached_api.data[0]["title"], "Initial Title")
+
+        first_seo = self.client.get(seo_url)
+        self.assertContains(first_seo, "Initial Title")
+        with self.assertNumQueries(0):
+            cached_seo = self.client.get(seo_url)
+            self.assertContains(cached_seo, "Initial Title")
+
+        # Updating the post rotates only the blog cache namespace token.
+        with self.captureOnCommitCallbacks(execute=True):
+            post.title = "Updated Title"
+            post.save()
+
+        refreshed_api = self.client.get(list_url)
+        self.assertEqual(refreshed_api.data[0]["title"], "Updated Title")
+        refreshed_seo = self.client.get(seo_url)
+        self.assertContains(refreshed_seo, "Updated Title")
+
+        # Unrelated keys (such as Admin session entries) remain intact.
+        self.assertEqual(
+            cache.get("django.contrib.sessions.cache_sentinel"), "keep-alive"
+        )

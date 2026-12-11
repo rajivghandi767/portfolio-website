@@ -2,20 +2,19 @@ from __future__ import annotations
 
 from typing import Any
 
-from django.conf import settings
 from django.utils.decorators import method_decorator
-from django.views.decorators.cache import cache_page
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from config.constants import MAX_QUERY_LIMIT
+from config.cache import versioned_cache_page
+from config.constants import CACHE_NAMESPACE_WALLET, MAX_QUERY_LIMIT
 from .models import Card
 from .serializers import CardSerializer
 
 
-@method_decorator(cache_page(settings.CACHE_TTL), name="dispatch")
+@method_decorator(versioned_cache_page(CACHE_NAMESPACE_WALLET), name="dispatch")
 class CardViewSet(viewsets.ReadOnlyModelViewSet):
     """Read-only API endpoint for the cached credit card catalog."""
 

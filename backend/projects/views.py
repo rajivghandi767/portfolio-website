@@ -4,8 +4,6 @@ from typing import Any, Optional
 
 from django.db.models import Q, QuerySet
 from django.utils.decorators import method_decorator
-from django.views.decorators.cache import cache_page
-from django.conf import settings
 from django.http import HttpResponseRedirect, Http404, HttpRequest
 from rest_framework import viewsets
 from rest_framework.decorators import action
@@ -13,13 +11,14 @@ from rest_framework.permissions import IsAuthenticatedOrReadOnly
 from rest_framework.request import Request
 from rest_framework.response import Response
 
-from config.constants import MAX_QUERY_LIMIT
+from config.cache import versioned_cache_page
+from config.constants import CACHE_NAMESPACE_PROJECTS, MAX_QUERY_LIMIT
 from config.utils import get_object_by_pk_or_slug
 from .models import Project
 from .serializers import ProjectSerializer
 
 
-@method_decorator(cache_page(settings.CACHE_TTL), name="dispatch")
+@method_decorator(versioned_cache_page(CACHE_NAMESPACE_PROJECTS), name="dispatch")
 class ProjectViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ProjectSerializer
     permission_classes = [IsAuthenticatedOrReadOnly]

@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import io
 from PIL import Image
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -65,3 +67,29 @@ class InfoModelAndAPITests(APITestCase):
 
         existing.refresh_from_db()
         self.assertTrue(existing.is_active)
+
+    @override_settings(CACHE_TTL=300)
+    def test_seo_home_page_is_cached_and_invalidated_on_info_update(self) -> None:
+        cache.clear()
+        with self.captureOnCommitCallbacks(execute=True):
+            info = Info.objects.create(
+                site_header="Rajiv Wallace",
+                professional_title="Backend Engineer",
+                greeting="Hello!",
+                bio="Backend and infrastructure engineering portfolio.",
+            )
+
+        seo_url = reverse("seo-home-page")
+        first = self.client.get(seo_url)
+        self.assertContains(first, "Backend Engineer")
+
+        with self.assertNumQueries(0):
+            cached = self.client.get(seo_url)
+            self.assertContains(cached, "Backend Engineer")
+
+        with self.captureOnCommitCallbacks(execute=True):
+            info.professional_title = "Principal Engineer"
+            info.save()
+
+        refreshed = self.client.get(seo_url)
+        self.assertContains(refreshed, "Principal Engineer")
